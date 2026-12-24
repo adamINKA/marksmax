@@ -21,6 +21,13 @@ def gain(topic):
     """
     return topic.marks * topic.chance * (1-topic.known)
 
+def gain_per_hour(topic):
+    """Return the marks you can expect to gain per hour of studying this topic.
+
+    Formula: gain(topic) / hours
+    """
+    return gain(topic) / topic.hours
+
 
 def simple_plan(topics, hours_left):
     """Return a quick plan. This is the baseline that best_plan has to beat.
@@ -32,7 +39,17 @@ def simple_plan(topics, hours_left):
         total_gain  the gains of the chosen topics added up
         hours_used  the hours of the chosen topics added up
     """
-    raise NotImplementedError
+    chosen = []
+    total_gain = 0
+    hours_used = 0
+
+    for topic in sorted(topics, key=gain_per_hour, reverse=True):
+        if hours_used + topic.hours <= hours_left and gain(topic) > 0:
+            chosen.append(topic)
+            total_gain += gain(topic)
+            hours_used += topic.hours
+
+    return chosen, total_gain, hours_used
 
 
 def best_plan(topics, hours_left):
