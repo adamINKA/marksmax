@@ -19,7 +19,7 @@ def gain(topic):
 
     Formula: marks * chance * (1 - known)
     """
-    raise NotImplementedError
+    return topic.marks * topic.chance * (1-topic.known)
 
 
 def simple_plan(topics, hours_left):
