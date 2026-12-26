@@ -12,52 +12,54 @@ from sample_data import WEEK_EXAM_DAYS, WEEK_HOURS_PER_DAY, WEEK_TOPICS
 PAGE_STYLE = """
 <style>
 h1, h2, h3 { letter-spacing: -0.02em; }
-h1 { font-size: clamp(1.5rem, 8.2vw, 3.25rem) !important; line-height: 1.1 !important;
-     text-wrap: balance; }
+h1 { font-size: clamp(1.4rem, 5.6vw, 2.2rem) !important; line-height: 1.15 !important;
+     padding: 0 !important; text-wrap: balance; }
 
-.brand { margin: 0; font-weight: 600; }
-.quiet, [data-testid="stCaptionContainer"] { color: #6E6E73 !important; opacity: 1 !important; }
+.brand { margin: 0; font-weight: 600; text-align: center; }
+.quiet, [data-testid="stCaptionContainer"] { color: #A1A1A6 !important; opacity: 1 !important; }
 
-.result { margin: 1.5rem 0 1rem; }
-.result p { margin: 0; }
-.result .big { color: #D92D27; font-size: clamp(5.5rem, 20vw, 9rem); font-weight: 600;
-               letter-spacing: -0.04em; line-height: 1.05; margin-left: -0.04em !important; }
-.result .what { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+.result { margin: 1rem 0 0.5rem; text-align: center; }
+.result p { margin: 0; text-wrap: balance; }
+.result .big { color: #FF453A; font-size: 7.5rem; font-weight: 600; letter-spacing: -0.04em;
+               line-height: 1; }
+.result .what { margin-bottom: 0.25rem; font-size: 1.5rem; font-weight: 600;
+                letter-spacing: -0.02em; }
 
-.time { margin-top: 0.5rem; }
-.names { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.75rem; }
+.time { margin-top: 1rem; }
+.names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1.5rem;
+         margin-bottom: 0.75rem; }
 .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.5rem;
        border-radius: 50%; }
 .bar { display: flex; height: 0.8rem; overflow: hidden; border-radius: 0.4rem; }
-.bar div { box-sizing: border-box; border-right: 2px solid #FFFFFF; }
+.bar div { box-sizing: border-box; border-right: 2px solid #000000; }
 .bar div:last-child { border-right: 0; }
 
-.cards { display: grid; gap: 1rem; margin: 2rem 0; }
-.card { display: grid; grid-template-columns: 1fr 2fr; gap: 1.25rem; padding: 1.75rem 2rem;
-        border-radius: 18px; background: #F5F5F7; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;
+         margin: 2rem 0; }
+.card { display: grid; align-content: start; gap: 1.25rem; padding: 1.75rem;
+        border-radius: 20px; background: #1C1C1E; }
 .card p, .card h2, .skip p, .skip h2 { margin: 0; padding: 0; overflow-wrap: anywhere; }
 .card h2, .skip h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
-.topic { display: grid; grid-template-columns: 1fr 4.75rem 5.75rem; gap: 0.5rem;
+.topic { display: grid; grid-template-columns: 1fr 4.5rem 5.5rem; gap: 0.5rem;
          padding: 0.15rem 0; }
 .topic p + p { text-align: right; }
 .skip { display: grid; gap: 0.35rem; margin-bottom: 2rem; }
-@media (max-width: 640px) { .card { grid-template-columns: 1fr; padding: 1.5rem; } }
+@media (min-width: 700px) { .card:only-child { grid-template-columns: 1fr 1fr; } }
 
-[data-testid="stMainBlockContainer"] { max-width: 900px; }
-[data-testid="stNumberInput"] { margin-bottom: 1.5rem; }
-[data-testid="stExpander"] details { border: 0; background: #F5F5F7; }
+[data-testid="stMainBlockContainer"] { max-width: 1080px; }
+[data-testid="stNumberInput"] label { width: 100%; justify-content: center; }
+[data-testid="stExpander"] details { border: 0; background: #1C1C1E; }
 [data-testid="stExpander"] details > * { border: 0; background: transparent; }
-[data-testid="stExpander"] summary p { font-weight: 600; }
-[data-testid="stExpander"] [data-testid="stAlertContainer"] { background: #FFFFFF; }
+[data-testid="stExpander"] summary p { color: #A1A1A6; font-weight: 600; }
+[data-testid="stExpander"] [data-testid="stAlertContainer"] { background: #000000; }
+button[kind="primary"] p { color: #000000; }
 [data-testid="stElementToolbar"] * { box-shadow: none !important; }
-button[kind="primary"] { background: #D92D27 !important; border: 0 !important; }
-button[kind="primary"]:hover { background: #B5211C !important; }
 </style>
 """
 
 # One soft color per exam, in an order that color-blind students can tell apart.
-EXAM_COLORS = ["#6F9FE0", "#E8A05C", "#5FB894", "#A98BDD", "#D6B240", "#E08FB0"]
-FREE_COLOR = "#D2D2D7"
+EXAM_COLORS = ["#4F8FE6", "#D9822B", "#2FA58A", "#A77BE0", "#B5952B", "#D96C9F"]
+FREE_COLOR = "#48484A"
 
 
 def amount(number, word):
@@ -236,20 +238,21 @@ if "topics_table" not in memory:
 
 st.html(PAGE_STYLE)
 st.html('<p class="brand">MarksMax</p>')
-st.title("Know what to study. And what to skip.", anchor=False)
+st.title("Know what to study. And what to skip.", anchor=False, text_alignment="center")
 
 # 2. The page shows the answer first, but the answer needs the tables further down.
 # So save two empty spaces here, and fill them in at the end.
 result_space = st.container()
-hours_per_day = st.number_input(
-    "Study hours per day",
-    min_value=0.0,
-    max_value=24.0,
-    step=0.5,
-    format="%g",
-    key="hours_per_day",
-    width=220,
-)
+with st.container(horizontal_alignment="center"):
+    hours_per_day = st.number_input(
+        "Study hours per day",
+        min_value=0.0,
+        max_value=24.0,
+        step=0.5,
+        format="%g",
+        key="hours_per_day",
+        width=220,
+    )
 plan_space = st.container()
 
 # 3. The tables, in a section that is closed at first.
@@ -392,12 +395,12 @@ with editor:
 
 # 4. How it works
 with st.expander("How it works"):
-    st.write(
+    st.caption(
         "A topic's marks (points) here are its usual marks, times its chance of coming up, "
         "times the part you don't know yet. "
         "MarksMax finds the topics that add up to the most marks and can still be finished "
         "before each final exam. "
-        "The simple plan just takes topics by marks per hour, highest first, if they still fit."
+        "It compares this with taking topics by marks per hour, highest first, if they still fit."
     )
 
 # 5. If a problem has just appeared, or a table is empty, open the tables.
@@ -420,9 +423,9 @@ best_marks = round(best_gain, 1)
 extra = round(best_marks - round(simple_gain, 1), 1)
 
 if len(best_topics) > 0 and extra > 0:
-    line = f"{extra:g} more than the simple plan."
+    line = f"{extra:g} more than taking the best marks-per-hour topics first."
 elif len(best_topics) > 0:
-    line = "Same as the simple plan."
+    line = "Same as taking the best marks-per-hour topics first."
 elif len(exam_names) == 0:
     line = "Add an exam to get a plan."
 elif hours_per_day == 0:

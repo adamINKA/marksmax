@@ -1,34 +1,38 @@
 # The look of the MarksMax page. Streamlit reads this file when it starts.
 
-[theme]
-base = "light"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F5F7"
-textColor = "#1D1D1F"
+[client]
+# Hide Streamlit's own menu and Deploy button
+toolbarMode = "minimal"
 
-# Streamlit also uses this color for selected cells and the box being typed in,
-# so it is dark here. The red accent is set in app.py, only for the main number
-# and the main button.
-primaryColor = "#1D1D1F"
+[theme]
+base = "dark"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#1C1C1E"
+textColor = "#F5F5F7"
+
+# Used for the main button, selected cells and the outline around the box being
+# typed in. The red accent is in app.py, because only the big number uses it.
+primaryColor = "#F5F5F7"
 
 # Inter is loaded from Google Fonts. If that fails, a plain font is used.
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
 baseFontSize = 17
-headingFontSizes = ["3.25rem", "1.5rem", "1.125rem"]
+headingFontSizes = ["2.2rem", "1.5rem", "1.125rem"]
 headingFontWeights = 600
 
-# Rounded shapes and generous space
-baseRadius = "18px"
+# Rounded shapes
+baseRadius = "20px"
 buttonRadius = "full"
 paddingTop = "1.5rem"
-paddingBottom = "5rem"
+paddingBottom = "4rem"
 
 # Thin lines inside the tables only
-borderColor = "#E8E8ED"
+borderColor = "#2C2C2E"
 showWidgetBorder = false
-dataframeHeaderBackgroundColor = "#FFFFFF"
-dataframeHeaderTextColor = "#1D1D1F"
+dataframeBorderColor = "#2C2C2E"
+dataframeHeaderBackgroundColor = "#000000"
+dataframeHeaderTextColor = "#F5F5F7"
 
 # Message boxes look like the cards
-yellowBackgroundColor = "#F5F5F7"
-yellowTextColor = "#1D1D1F"
+yellowBackgroundColor = "#1C1C1E"
+yellowTextColor = "#F5F5F7"
