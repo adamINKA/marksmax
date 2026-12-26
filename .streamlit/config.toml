@@ -1,0 +1,30 @@
+# The look of the MarksMax page. Streamlit reads this file when it starts.
+
+[theme]
+base = "light"
+backgroundColor = "#F7F9FD"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#17256B"
+primaryColor = "#E0332E"
+
+# Poppins is loaded from Google Fonts. If that fails, a plain font is used.
+font = "Poppins:https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap, sans-serif"
+
+# Sizes and weights for the title, the result line and the section headings
+headingFontSizes = ["1.75rem", "2rem", "1.25rem"]
+headingFontWeights = [700, 600, 600]
+
+# Less empty space above and below the page
+paddingTop = "1.5rem"
+paddingBottom = "3rem"
+
+# Thin outlines instead of shadows
+borderColor = "#C5CCDD"
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#EAEEF7"
+dataframeHeaderTextColor = "#17256B"
+
+# Navy text inside the yellow, blue and green message boxes
+yellowTextColor = "#17256B"
+blueTextColor = "#17256B"
+greenTextColor = "#17256B"
