@@ -18,7 +18,7 @@ h1 { font-size: clamp(1.4rem, 5.6vw, 2.2rem) !important; line-height: 1.15 !impo
 .brand { margin: 0; font-weight: 600; text-align: center; }
 .quiet, [data-testid="stCaptionContainer"] { color: #A1A1A6 !important; opacity: 1 !important; }
 
-.result { margin: 1rem 0 0.5rem; text-align: center; }
+.result { margin: 1rem 0 0.5rem; text-align: center; scroll-margin-top: 5rem; }
 .result p { margin: 0; text-wrap: balance; }
 .result .big { color: #FF453A; font-size: 7.5rem; font-weight: 600; letter-spacing: -0.04em;
                line-height: 1; }
@@ -38,28 +38,66 @@ h1 { font-size: clamp(1.4rem, 5.6vw, 2.2rem) !important; line-height: 1.15 !impo
          margin: 2rem 0; }
 .card { display: grid; align-content: start; gap: 1.25rem; padding: 1.75rem;
         border-radius: 20px; background: #1C1C1E; }
-.card p, .card h2, .skip p, .skip h2 { margin: 0; padding: 0; overflow-wrap: anywhere; }
-.card h2, .skip h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
+.card p, .card h2, .later p, .later h2 { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.card h2, .later h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
 .topic { display: grid; grid-template-columns: 1fr 4.5rem 5.5rem; gap: 0.5rem;
          padding: 0.15rem 0; }
 .topic p + p { text-align: right; }
-.skip { display: grid; gap: 0.35rem; margin-bottom: 2rem; }
+.later { display: grid; gap: 0.35rem; margin-bottom: 2rem; }
 @media (min-width: 700px) { .card:only-child { grid-template-columns: 1fr 1fr; } }
 
 [data-testid="stMainBlockContainer"] { max-width: 1080px; }
-[data-testid="stNumberInput"] label { width: 100%; justify-content: center; }
+.st-key-hours_per_day label { width: 100%; justify-content: center; }
+
+.intro { margin: 1rem 0 1.5rem; text-align: center; font-size: 1.125rem;
+         text-wrap: balance; }
+.hint { margin: 0.5rem 0; text-align: center; text-wrap: balance; }
+[class*="st-key-exam_"] { padding: 1.75rem; border-radius: 20px; background: #1C1C1E; }
+[class*="st-key-exam_"] summary, [data-testid="stForm"] { padding-left: 0; padding-right: 0; }
+[class*="st-key-exam_"] [data-testid="stExpanderDetails"] { padding-left: 0; padding-right: 0; }
+[class*="st-key-panel_"] { padding: 1.25rem; border-radius: 20px; background: #000000; }
+@media (max-width: 640px) { [class*="st-key-row_"] > :first-child { flex: 1 0 100%; } }
+.see-plan { margin: 0; }
+.see-plan a { color: #A1A1A6; }
+.item p, .item h3 { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.item h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
 [data-testid="stExpander"] details { border: 0; background: #1C1C1E; }
 [data-testid="stExpander"] details > * { border: 0; background: transparent; }
 [data-testid="stExpander"] summary p { color: #A1A1A6; font-weight: 600; }
-[data-testid="stExpander"] [data-testid="stAlertContainer"] { background: #000000; }
-button[kind="primary"] p { color: #000000; }
-[data-testid="stElementToolbar"] * { box-shadow: none !important; }
+[data-testid="stAlertContainer"] { background: #2C2C2E; }
+[data-testid="stRadioOption"]:not([data-selected]) > div > div:first-child,
+[data-testid="stCheckbox"] label:not([data-selected]) > span + div { background: #6E6E73; }
+[data-testid="stCheckbox"] label > span + div { border-radius: 0.3rem; }
+[data-testid="stCheckbox"] svg { stroke: #000000 !important; }
+[data-testid="stRadioOption"][data-selected] > div > div:first-child > div { background: #000000; }
+button[kind^="primary"] p { color: #000000; }
+button[kind^="secondary"] { border: 0; background: #2C2C2E; }
 </style>
 """
 
 # One soft color per exam, in an order that color-blind students can tell apart.
 EXAM_COLORS = ["#4F8FE6", "#D9822B", "#2FA58A", "#A77BE0", "#B5952B", "#D96C9F"]
 FREE_COLOR = "#48484A"
+
+
+# The choices in the topic form, and the number each one stands for
+CHANCE_CHOICES = {"Rarely": 0.25, "Sometimes": 0.5, "Often": 0.75, "Almost always": 0.95}
+KNOWN_CHOICES = {"Nothing": 0.0, "A little": 0.25, "Half": 0.5, "Most": 0.75}
+
+# What an empty topic form starts with
+NEW_TOPIC = {"name": "", "marks": 10.0, "hours": 2.0, "chance": 0.5, "known": 0.0}
+
+# session_state is Streamlit's memory between runs of this file. It holds:
+#   screen   "start" or "plan"
+#   exams    a list of exams, each with an id, name and days
+#   topics   a list of topics, each with an id and the id of its exam
+#   editing  the id of the exam or topic being edited, or ""
+#   removing the id of the exam that "Remove exam" is asking about, or ""
+# Topics point to their exam by id, not by name, so renaming an exam keeps its topics.
+memory = st.session_state
+
+
+# ---- Small helpers ----
 
 
 def amount(number, word):
@@ -69,53 +107,59 @@ def amount(number, word):
     return f"{number:g} {word}s"
 
 
-def make_sample_rows():
-    """Turn the sample topics into table rows, with percentages from 0 to 100."""
-    rows = []
+def new_id():
+    """Return a number that no other exam or topic has."""
+    memory.last_id = memory.last_id + 1
+    return memory.last_id
+
+
+def find(items, item_id):
+    """Return the exam or topic with this id."""
+    for item in items:
+        if item["id"] == item_id:
+            return item
+
+
+def topics_of(exam_id):
+    """Return the topics that belong to this exam."""
+    return [topic for topic in memory.topics if topic["exam_id"] == exam_id]
+
+
+def make_example():
+    """Return the exams and topics of the sample week, with their exact numbers."""
+    exams = []
+    for name in WEEK_EXAM_DAYS:
+        exams.append({"id": f"example {name}", "name": name, "days": WEEK_EXAM_DAYS[name]})
+
+    topics = []
     for topic in WEEK_TOPICS:
-        row = {
-            "Done": False,
-            "Topic": topic.name,
-            "Exam": topic.exam,
-            "Marks": float(topic.marks),
-            "Chance (%)": round(topic.chance * 100, 1),
-            "Hours": float(topic.hours),
-            "Known (%)": round(topic.known * 100, 1),
-        }
-        rows.append(row)
-    return rows
+        topics.append(
+            {
+                "id": f"example {topic.exam} {topic.name}",
+                "exam_id": f"example {topic.exam}",
+                "name": topic.name,
+                "marks": topic.marks,
+                "hours": topic.hours,
+                "chance": topic.chance,
+                "known": topic.known,
+                "done": False,
+            }
+        )
+    return exams, topics
 
 
-def load_sample():
-    """Put the sample in both tables.
-
-    session_state is Streamlit's memory between runs of this file. A new table
-    number makes Streamlit draw a fresh table and forget the old edits.
-    """
-    memory = st.session_state
-    memory.hours_per_day = float(WEEK_HOURS_PER_DAY)
-    memory.exam_names = list(WEEK_EXAM_DAYS)
-    memory.topic_rows = make_sample_rows()
-    memory.exams_table = memory.get("exams_table", 0) + 1
-    memory.topics_table = memory.get("topics_table", 0) + 1
+# ---- Checking what was typed ----
 
 
-def is_blank(row, columns):
-    """Return True if nothing has been typed in these columns of the row."""
-    for column in columns:
-        if row[column] is not None:
-            return False
-    return True
-
-
-def find_exam_problem(name, days, exam_names):
+def find_exam_problem(name, days, exam_id):
     """Return a message saying what is wrong with this exam, or "" if it is fine."""
     if name == "":
-        return "the exam name is missing."
-    if name.lower() in [other.lower() for other in exam_names]:
-        return "this exam is in the table twice. Give each exam its own name."
+        return "Type the exam's name."
+    for exam in memory.exams:
+        if exam["id"] != exam_id and exam["name"].lower() == name.lower():
+            return "You already have an exam with this name."
     if days is None:
-        return "Days left is empty."
+        return "Enter how many days are left, like 5."
     if days <= 0:
         return "Days left must be above 0."
     if days > 100:
@@ -123,57 +167,267 @@ def find_exam_problem(name, days, exam_names):
     return ""
 
 
-def find_topic_problem(row, name, exam, exam_names, names_so_far):
+def find_topic_problem(topic, exam_id, topic_id):
     """Return a message saying what is wrong with this topic, or "" if it is fine."""
-    if name == "":
-        return "the topic name is missing."
-    if exam == "":
-        return "choose an exam for it."
-    if exam not in exam_names:
-        return f"{exam} is not in your exams table. Choose another exam, or add {exam}."
-    if (exam, name.lower()) in names_so_far:
-        return f"this name is used twice for {exam}. Give each topic its own name."
-
-    for column in ["Marks", "Chance (%)", "Hours", "Known (%)"]:
-        if row[column] is None:
-            return f"{column} is empty."
-
-    if row["Marks"] < 0:
+    if topic["name"] == "":
+        return "Type the topic's name."
+    for other in topics_of(exam_id):
+        if other["id"] != topic_id and other["name"].lower() == topic["name"].lower():
+            return "This exam already has a topic with this name."
+    if topic["marks"] is None:
+        return "Enter the marks, like 10."
+    if topic["marks"] < 0:
         return "Marks must be 0 or more."
-    if row["Chance (%)"] < 0 or row["Chance (%)"] > 100:
-        return "Chance must be between 0 and 100."
-    if row["Hours"] <= 0:
+    if topic["hours"] is None:
+        return "Enter the hours, like 2."
+    if topic["hours"] <= 0:
         return "Hours must be above 0."
-    if row["Hours"] % 0.5 != 0:
+    if topic["hours"] % 0.5 != 0:
         return "Hours must go in steps of 0.5, like 2 or 2.5."
-    if row["Known (%)"] < 0 or row["Known (%)"] > 100:
-        return "Known must be between 0 and 100."
     return ""
 
 
-def show_problems(problems):
-    """Show one message box that lists every problem and the rows that have it."""
-    if len(problems) == 0:
+def set_message(form, text):
+    """Remember one message, and which form to show it in."""
+    memory.message_form = form
+    memory.message = text
+
+
+def show_message(form):
+    """Show the message if it belongs to this form."""
+    if memory.message_form == form:
+        st.warning(memory.message)
+
+
+# ---- What the buttons do ----
+# Streamlit runs these first, then runs the whole page again with the new exams and topics.
+
+
+def clear_everything():
+    """Forget all exams and topics, and go back to the start screen."""
+    memory.screen = "start"
+    memory.exams = []
+    memory.topics = []
+    memory.editing = ""
+    memory.removing = ""
+    memory.asking_to_clear = False
+    memory.hours_per_day = float(WEEK_HOURS_PER_DAY)
+    set_message("", "")
+
+
+def open_empty_plan():
+    clear_everything()
+    memory.screen = "plan"
+
+
+def open_example():
+    clear_everything()
+    memory.exams, memory.topics = make_example()
+    memory.screen = "plan"
+
+
+def ask_to_clear(answer):
+    memory.asking_to_clear = answer
+
+
+def start_editing(item_id):
+    memory.editing = item_id
+
+
+def stop_editing():
+    memory.editing = ""
+
+
+def add_exam(form):
+    name = memory[f"name_{form}"].strip()
+    days = memory[f"days_{form}"]
+    problem = find_exam_problem(name, days, "")
+    if problem != "":
+        set_message(form, problem)
         return
-    message = "**Left out until fixed**\n"
-    for problem in problems:
-        message += f"- {', '.join(problems[problem])}: {problem}\n"
-    st.warning(message)
+    exam_id = new_id()
+    memory.exams.append({"id": exam_id, "name": name, "days": days})
+    memory[f"adder_{exam_id}"] = True  # open its "Add topic" part
+    use_new_form("exam")
+
+
+def save_exam(exam_id, form):
+    name = memory[f"name_{form}"].strip()
+    days = memory[f"days_{form}"]
+    problem = find_exam_problem(name, days, exam_id)
+    if problem != "":
+        set_message(form, problem)
+        return
+    exam = find(memory.exams, exam_id)
+    exam["name"] = name
+    exam["days"] = days
+    stop_editing()
+
+
+def ask_to_remove(exam_id):
+    """Ask first if the exam has topics. An empty exam is removed straight away."""
+    if len(topics_of(exam_id)) > 0:
+        memory.removing = exam_id
+    else:
+        remove_exam(exam_id)
+
+
+def stop_removing():
+    memory.removing = ""
+
+
+def remove_exam(exam_id):
+    """Remove the exam and all its topics."""
+    stop_removing()
+    memory.exams = [exam for exam in memory.exams if exam["id"] != exam_id]
+    memory.topics = [topic for topic in memory.topics if topic["exam_id"] != exam_id]
+
+
+def read_topic(form):
+    """Return what is in the topic form right now."""
+    return {
+        "name": memory[f"name_{form}"].strip(),
+        "marks": memory[f"marks_{form}"],
+        "hours": memory[f"hours_{form}"],
+        "chance": memory[f"chance_{form}"],
+        "known": memory[f"known_{form}"],
+    }
+
+
+def add_topic(exam_id, form):
+    topic = read_topic(form)
+    problem = find_topic_problem(topic, exam_id, "")
+    if problem != "":
+        set_message(form, problem)
+        return
+    topic["id"] = new_id()
+    topic["exam_id"] = exam_id
+    topic["done"] = False
+    memory.topics.append(topic)
+    use_new_form(exam_id)
+
+
+def save_topic(topic_id, form):
+    topic = find(memory.topics, topic_id)
+    changes = read_topic(form)
+    problem = find_topic_problem(changes, topic["exam_id"], topic_id)
+    if problem != "":
+        set_message(form, problem)
+        return
+    topic.update(changes)
+    stop_editing()
+
+
+def remove_topic(topic_id):
+    stop_removing()  # the exam may have no topics left to ask about
+    memory.topics = [topic for topic in memory.topics if topic["id"] != topic_id]
+
+
+def save_done(topic_id):
+    find(memory.topics, topic_id)["done"] = memory[f"done_{topic_id}"]
+
+
+# ---- Forms ----
+
+
+def form_name(owner):
+    """Return the name of the form for a new exam, or for a new topic in an exam."""
+    return f"new_{owner}_{memory.get(f'form_number_{owner}', 0)}"
+
+
+def use_new_form(owner):
+    """Give the form a new name. Streamlit then draws it fresh, with nothing typed in."""
+    memory[f"form_number_{owner}"] = memory.get(f"form_number_{owner}", 0) + 1
+
+
+def choice_label(value, choices):
+    """Return the words for a choice, like "Often (75%)"."""
+    for word in choices:
+        if choices[word] == value:
+            return f"{word} ({value:.0%})"
+    return f"Keep {round(value * 100, 1):g}%"
+
+
+def chance_label(value):
+    return choice_label(value, CHANCE_CHOICES)
+
+
+def known_label(value):
+    return choice_label(value, KNOWN_CHOICES)
+
+
+def choice_values(choices, value):
+    """Return the numbers to choose from.
+
+    The example has numbers like 90% that are not one of the choices. Such a
+    number is added as a choice of its own, so editing a topic can't change it.
+    """
+    values = list(choices.values())
+    if value not in values:
+        values.insert(0, value)
+    return values
+
+
+def draw_exam_fields(form, name, days):
+    left, right = st.columns(2)
+    left.text_input("Exam name", value=name, key=f"name_{form}", placeholder="For example, Maths")
+    right.number_input(
+        "Days left", value=days, step=1, key=f"days_{form}", placeholder="For example, 5"
+    )
+
+
+def draw_topic_fields(form, topic):
+    st.text_input("Topic name", value=topic["name"], key=f"name_{form}")
+    left, right = st.columns(2)
+    left.number_input(
+        "Marks", value=float(topic["marks"]), step=1.0, format="%g", key=f"marks_{form}"
+    )
+    right.number_input(
+        "Hours to study it", value=float(topic["hours"]), step=0.5, format="%g", key=f"hours_{form}"
+    )
+    chances = choice_values(CHANCE_CHOICES, topic["chance"])
+    st.radio(
+        "How often does it come up?",
+        chances,
+        index=chances.index(topic["chance"]),
+        format_func=chance_label,
+        horizontal=True,
+        key=f"chance_{form}",
+    )
+    amounts = choice_values(KNOWN_CHOICES, topic["known"])
+    st.radio(
+        "How much do you know?",
+        amounts,
+        index=amounts.index(topic["known"]),
+        format_func=known_label,
+        horizontal=True,
+        key=f"known_{form}",
+    )
+
+
+def draw_save_and_cancel(save, item_id, form):
+    """Draw the two buttons of an edit form. save is the function that Save runs."""
+    with st.container(horizontal=True):
+        st.form_submit_button("Save", type="primary", on_click=save, args=(item_id, form))
+        st.form_submit_button("Cancel", on_click=stop_editing)
+
+
+# ---- Parts of the page ----
 
 
 def result_html(marks, line, is_sample):
     """Return the HTML for the big number, with one line of text below it.
 
-    If is_sample is True, a second line says that this is only the sample.
+    If is_sample is True, a second line says that this is only an example.
     """
     word = "marks"
     if marks == 1:
         word = "mark"
     note = ""
     if is_sample:
-        note = '<p class="quiet">Sample week. Add your own exams below.</p>'
+        note = '<p class="quiet">This is an example week.</p>'
     return (
-        f'<div class="result"><p class="big">{marks:g}</p>'
+        f'<div class="result" id="plan"><p class="big">{marks:g}</p>'
         f'<p class="what">{word} you can gain</p><p class="quiet">{line}</p>{note}</div>'
     )
 
@@ -214,8 +468,8 @@ def time_bar(hours_per_exam, total_hours, exam_names):
     )
 
 
-def exam_card(exam, days, topics):
-    """Return the HTML for one exam's card."""
+def exam_card(exam, days, topics, empty_text):
+    """Return the HTML for one exam's card. empty_text is shown if there are no topics."""
     lines = ""
     for topic in topics:
         lines += (
@@ -224,27 +478,189 @@ def exam_card(exam, days, topics):
             f"<p>{amount(round(gain(topic), 1), 'mark')}</p></div>"
         )
     if lines == "":
-        lines = '<p class="quiet">Nothing to study.</p>'
+        lines = f'<p class="quiet">{empty_text}</p>'
     return (
         f'<div class="card"><div><h2>{escape(exam)}</h2>'
         f'<p class="quiet">{amount(days, "day")} left</p></div><div>{lines}</div></div>'
     )
 
 
+def draw_topic(topic):
+    """Draw one topic: its numbers and buttons, or its form while it is being edited."""
+    topic_id = topic["id"]
+    if memory.editing == topic_id:
+        form = f"edit_{topic_id}"
+        with st.container(key=f"panel_{topic_id}"):
+            with st.form(form, border=False):
+                draw_topic_fields(form, topic)
+                show_message(form)
+                draw_save_and_cancel(save_topic, topic_id, form)
+        return
+
+    details = (
+        f"{amount(topic['marks'], 'mark')}, {amount(topic['hours'], 'hour')}, "
+        f"comes up {round(topic['chance'] * 100, 1):g}%, "
+        f"{round(topic['known'] * 100, 1):g}% known"
+    )
+    with st.container(horizontal=True, vertical_alignment="center", key=f"row_{topic_id}"):
+        st.html(
+            f'<div class="item"><p>{escape(topic["name"])}</p><p class="quiet">{details}</p></div>'
+        )
+        st.checkbox(
+            "Done",
+            value=topic["done"],
+            key=f"done_{topic_id}",
+            on_change=save_done,
+            args=(topic_id,),
+            width="content",
+        )
+        st.button("Edit", key=f"edit_{topic_id}", on_click=start_editing, args=(topic_id,))
+        st.button("Remove", key=f"remove_{topic_id}", on_click=remove_topic, args=(topic_id,))
+
+
+def draw_exam(exam, plan_link):
+    """Draw one exam's section: its name, its topics and the form for a new topic.
+
+    plan_link is a small link up to the plan, or "" if there is no plan yet.
+    """
+    exam_id = exam["id"]
+    with st.container(key=f"exam_{exam_id}"):
+        if memory.editing == exam_id:
+            form = f"edit_{exam_id}"
+            with st.container(key=f"panel_{exam_id}"):
+                with st.form(form, border=False):
+                    draw_exam_fields(form, exam["name"], exam["days"])
+                    show_message(form)
+                    draw_save_and_cancel(save_exam, exam_id, form)
+        else:
+            asking = memory.removing == exam_id
+            text = f"{amount(exam['days'], 'day')} left"
+            if asking:
+                count = amount(len(topics_of(exam_id)), "topic")
+                text = f"Remove this exam and its {count}? This can't be undone."
+
+            with st.container(horizontal=True, vertical_alignment="center", key=f"row_{exam_id}"):
+                st.html(
+                    f'<div class="item"><h3>{escape(exam["name"])}</h3>'
+                    f'<p class="quiet">{text}</p></div>'
+                )
+                if asking:
+                    st.button(
+                        "Yes, remove",
+                        key=f"yes_{exam_id}",
+                        type="primary",
+                        on_click=remove_exam,
+                        args=(exam_id,),
+                    )
+                    st.button("Keep it", key=f"keep_{exam_id}", on_click=stop_removing)
+                else:
+                    st.button(
+                        "Edit exam", key=f"edit_{exam_id}", on_click=start_editing, args=(exam_id,)
+                    )
+                    st.button(
+                        "Remove exam",
+                        key=f"remove_{exam_id}",
+                        on_click=ask_to_remove,
+                        args=(exam_id,),
+                    )
+
+        for topic in topics_of(exam_id):
+            draw_topic(topic)
+
+        with st.expander("Add topic", key=f"adder_{exam_id}", on_change="rerun"):
+            form = form_name(exam_id)
+            with st.form(form, border=False):
+                draw_topic_fields(form, NEW_TOPIC)
+                show_message(form)
+                st.form_submit_button(
+                    "Add topic", type="primary", on_click=add_topic, args=(exam_id, form)
+                )
+        if plan_link != "":
+            st.html(plan_link)
+
+
+# ---- The page starts here ----
+
 # 1. Name and headline
-memory = st.session_state
-if "topics_table" not in memory:
-    load_sample()
+st.set_page_config(page_title="MarksMax")
+if "screen" not in memory:
+    memory.last_id = 0
+    clear_everything()
 
 st.html(PAGE_STYLE)
 st.html('<p class="brand">MarksMax</p>')
-st.title("Know what to study. And what to skip.", anchor=False, text_alignment="center")
+st.title("Make every study hour count.", anchor=False, text_alignment="center")
 
-# 2. The page shows the answer first, but the answer needs the tables further down.
-# So save two empty spaces here, and fill them in at the end.
-result_space = st.container()
+# 2. The start screen. st.stop() means nothing below it is drawn.
+if memory.screen == "start":
+    st.html(
+        '<p class="intro quiet">Add your exams and topics. '
+        "MarksMax picks what to study first in the time you have.</p>"
+    )
+    with st.container(horizontal=True, horizontal_alignment="center"):
+        st.button("Plan my exams", type="primary", on_click=open_empty_plan)
+        st.button("See an example", on_click=open_example)
+    st.stop()
+
+# 3. Turn the exams and topics into what the engine needs, then ask it for both plans.
+# hours_before maps each exam's name to the study hours before it.
+hours_per_day = memory.hours_per_day or 0
+hours_before = {}
+for exam in memory.exams:
+    hours_before[exam["name"]] = round(exam["days"] * hours_per_day, 2)
+
+topics = []
+for topic in memory.topics:
+    if not topic["done"]:
+        topics.append(
+            Topic(
+                name=topic["name"],
+                marks=topic["marks"],
+                chance=topic["chance"],
+                hours=topic["hours"],
+                known=topic["known"],
+                exam=find(memory.exams, topic["exam_id"])["name"],
+            )
+        )
+
+best_topics, best_gain, best_hours = best_week_plan(topics, hours_before)
+simple_topics, simple_gain, simple_hours = simple_week_plan(topics, hours_before)
+has_plan = len(best_topics) > 0
+plan_link = ""
+
+# 4. The result, or a hint about what to do next
+if has_plan:
+    # Round first, so the line always agrees with the number shown.
+    best_marks = round(best_gain, 1)
+    extra = round(best_marks - round(simple_gain, 1), 1)
+    line = "Same as taking the best marks-per-hour topics first."
+    if extra > 0:
+        line = f"{extra:g} more than taking the best marks-per-hour topics first."
+
+    # The plan is at the top, so each exam further down gets a link to it.
+    plan_link = f'<p class="see-plan"><a href="#plan">See your plan: {amount(best_marks, "mark")}</a></p>'
+
+    # True only while nothing in the example was changed. Study hours don't count.
+    is_example = (memory.exams, memory.topics) == make_example()
+    st.html(result_html(best_marks, line, is_example))
+    if is_example:
+        with st.container(horizontal_alignment="center"):
+            st.button("Plan my exams", type="primary", on_click=open_empty_plan)
+else:
+    if len(memory.exams) == 0:
+        hint = "Start by adding an exam."
+    elif len(memory.topics) == 0:
+        hint = "Now add a topic. Your plan will appear here."
+    elif len(topics) == 0:
+        hint = "Every topic is done."
+    elif hours_per_day == 0:
+        hint = "Add study hours to get a plan."
+    else:
+        hint = "No topic fits in the time you have."
+    st.html(f'<p class="hint quiet">{hint}</p>')
+
 with st.container(horizontal_alignment="center"):
-    hours_per_day = st.number_input(
+    st.number_input(
         "Study hours per day",
         min_value=0.0,
         max_value=24.0,
@@ -253,147 +669,54 @@ with st.container(horizontal_alignment="center"):
         key="hours_per_day",
         width=220,
     )
-plan_space = st.container()
 
-# 3. The tables, in a section that is closed at first.
-# If the last run asked for it, open the section before drawing it.
-if memory.get("open_editor", False):
-    memory.editor = True
-    memory.open_editor = False
+# 5. The time bar, one card per exam, and the topics that were left out
+if has_plan:
+    cards = ""
+    left_out = ""
+    hours_per_exam = {}
 
-editor = st.expander("Edit exams and topics", key="editor", on_change="rerun")
-with editor:
-    st.subheader("Final exams", anchor=False)
-    sample_exams = []
-    for exam in WEEK_EXAM_DAYS:
-        sample_exams.append({"Exam": exam, "Days left": WEEK_EXAM_DAYS[exam]})
-    exam_rows = st.data_editor(
-        sample_exams,
-        key=f"exams_{memory.exams_table}",
-        num_rows="dynamic",
-        hide_index=True,
-        width=420,
-        column_config={
-            "Exam": st.column_config.TextColumn(width=145),
-            "Days left": st.column_config.NumberColumn(width=110),
-        },
-    )
+    for exam in sorted(memory.exams, key=lambda exam: exam["days"]):
+        name = exam["name"]
+        to_study = [topic for topic in best_topics if topic.exam == name]
+        empty_text = "Nothing to study."
+        if len(topics_of(exam["id"])) == 0:
+            empty_text = "No topics yet."
+        cards += exam_card(name, exam["days"], to_study, empty_text)
+        if len(to_study) > 0:
+            hours_per_exam[name] = sum(topic.hours for topic in to_study)
 
-    # Check each exam. hours_before is what the engine needs: exam name -> study hours.
-    exam_names = []
-    hours_before = {}
-    exam_days = {}
-    exam_problems = {}
-    row_number = 0
+        not_chosen = []
+        for topic in topics:
+            if topic.exam == name and topic not in best_topics:
+                not_chosen.append(topic.name)
+        if len(not_chosen) > 0:
+            left_out += f"<p>{escape(name)}: {escape(', '.join(not_chosen))}</p>"
 
-    for row in exam_rows:
-        row_number = row_number + 1
-        if is_blank(row, ["Exam", "Days left"]):
-            continue
-
-        exam = (row["Exam"] or "").strip()
-        days = row["Days left"]
-        problem = find_exam_problem(exam, days, exam_names)
-        if problem != "":
-            row_label = f"Row {row_number} ({exam})"
-            if exam == "":
-                row_label = f"Row {row_number}"
-            exam_problems.setdefault(problem, []).append(row_label)
-        else:
-            hours_before[exam] = round(days * hours_per_day, 2)
-            exam_days[exam] = days
-        if exam != "" and exam not in exam_names:
-            exam_names.append(exam)
-
-    show_problems(exam_problems)
-
-    st.subheader("Topics", anchor=False)
-    st.caption(
-        "Chance is how often a topic comes up in past final exams. "
-        "Known is how much of it you already know."
-    )
-
-    # When the exams change, the choices in the Exam column change too. Streamlit then
-    # draws a fresh table, so start it from the latest rows to keep what was typed.
-    if exam_names != memory.exam_names:
-        memory.exam_names = exam_names
-        memory.topic_rows = memory.latest_rows
-        memory.topics_table = memory.topics_table + 1
-
-    # With only one exam, new rows get it automatically.
-    usual_exam = None
-    if len(exam_names) == 1:
-        usual_exam = exam_names[0]
-
-    rows = st.data_editor(
-        memory.topic_rows,
-        key=f"topics_{memory.topics_table}",
-        num_rows="dynamic",
-        hide_index=True,
-        column_config={
-            "Done": st.column_config.CheckboxColumn(default=False, width=80),
-            "Topic": st.column_config.TextColumn(width=140),
-            "Exam": st.column_config.SelectboxColumn(
-                options=exam_names, default=usual_exam, width=145
-            ),
-            "Marks": st.column_config.NumberColumn(width=80),
-            "Chance (%)": st.column_config.NumberColumn(width=120),
-            "Hours": st.column_config.NumberColumn(width=80),
-            "Known (%)": st.column_config.NumberColumn(width=120),
-        },
-    )
-    memory.latest_rows = rows
-    st.caption("Type in the last row to add. Select a row to delete it.")
-
-    # Check each row and turn the good ones into topics for the engine
-    topics = []
-    names_so_far = []
-    done_count = 0
-    topic_problems = {}
-    row_number = 0
-
-    for row in rows:
-        row_number = row_number + 1
-
-        if row["Done"]:
-            done_count = done_count + 1
-            continue
-        if is_blank(row, ["Topic", "Marks", "Chance (%)", "Hours", "Known (%)"]):
-            continue
-
-        name = (row["Topic"] or "").strip()
-        exam = row["Exam"] or ""
-        if exam in exam_names and exam not in hours_before:
-            continue  # The message about its exam already covers this topic.
-
-        problem = find_topic_problem(row, name, exam, exam_names, names_so_far)
-        if problem != "":
-            row_label = f"Row {row_number} ({name})"
-            if name == "":
-                row_label = f"Row {row_number}"
-            topic_problems.setdefault(problem, []).append(row_label)
-            continue
-
-        names_so_far.append((exam, name.lower()))
-        topic = Topic(
-            name=name,
-            marks=row["Marks"],
-            chance=row["Chance (%)"] / 100,
-            hours=row["Hours"],
-            known=row["Known (%)"] / 100,
-            exam=exam,
+    st.html(time_bar(hours_per_exam, max(hours_before.values()), list(hours_before)))
+    st.html(f'<div class="cards">{cards}</div>')
+    if left_out != "":
+        st.html(
+            '<div class="later quiet"><h2>If you get more time</h2>'
+            "<p>These didn't fit in the hours you have. Add hours and your plan updates.</p>"
+            f"{left_out}</div>"
         )
-        topics.append(topic)
 
-    # With no exams at all, every topic has the same problem. One line says it better.
-    if len(exam_names) == 0:
-        topic_problems = {}
-    show_problems(topic_problems)
+# 6. The exams and topics, with a form to add another exam
+if len(memory.exams) > 0:
+    st.subheader("Your exams", anchor=False)
+for exam in memory.exams:
+    draw_exam(exam, plan_link)
 
-    st.button("Load sample", type="primary", on_click=load_sample)
-    st.caption("Replaces both tables with made-up numbers.")
+with st.container(key="exam_new"):
+    st.html('<div class="item"><h3>Add an exam</h3></div>')
+    form = form_name("exam")
+    with st.form(form, border=False):
+        draw_exam_fields(form, "", None)
+        show_message(form)
+        st.form_submit_button("Add exam", type="primary", on_click=add_exam, args=(form,))
 
-# 4. How it works
+# 7. How it works, and starting over
 with st.expander("How it works"):
     st.caption(
         "A topic's marks (points) here are its usual marks, times its chance of coming up, "
@@ -403,69 +726,14 @@ with st.expander("How it works"):
         "It compares this with taking topics by marks per hour, highest first, if they still fit."
     )
 
-# 5. If a problem has just appeared, or a table is empty, open the tables.
-# This happens once per problem, so people can still close the section themselves.
-has_problem = len(exam_problems) + len(topic_problems) > 0
-is_empty = len(exam_names) == 0 or len(topics) + done_count == 0
-needs_editing = has_problem or is_empty
-if needs_editing and not memory.get("needed_editing", False) and not editor.open:
-    memory.needed_editing = True
-    memory.open_editor = True
-    st.rerun()
-memory.needed_editing = needs_editing
+if memory.asking_to_clear:
+    st.html('<p class="hint">Clear all your exams and topics? This can\'t be undone.</p>')
+    with st.container(horizontal=True, horizontal_alignment="center"):
+        st.button("Clear everything", type="primary", on_click=clear_everything)
+        st.button("Keep them", on_click=ask_to_clear, args=(False,))
+elif len(memory.exams) > 0:
+    with st.container(horizontal_alignment="center"):
+        st.button("Start over", on_click=ask_to_clear, args=(True,))
 
-# 6. Ask the engine for both plans, then fill the two spaces
-best_topics, best_gain, best_hours = best_week_plan(topics, hours_before)
-simple_topics, simple_gain, simple_hours = simple_week_plan(topics, hours_before)
-
-# Round first, so the line always agrees with the number shown.
-best_marks = round(best_gain, 1)
-extra = round(best_marks - round(simple_gain, 1), 1)
-
-if len(best_topics) > 0 and extra > 0:
-    line = f"{extra:g} more than taking the best marks-per-hour topics first."
-elif len(best_topics) > 0:
-    line = "Same as taking the best marks-per-hour topics first."
-elif len(exam_names) == 0:
-    line = "Add an exam to get a plan."
-elif hours_per_day == 0:
-    line = "Add study hours to get a plan."
-elif len(topics) > 0:
-    line = "No topic fits in the time you have."
-elif has_problem:
-    line = "Fix the rows below to get a plan."
-elif done_count > 0:
-    line = "Every topic is done."
-else:
-    line = "Add a topic to get a plan."
-
-# True only while both tables are exactly the sample. Study hours don't count.
-is_sample = exam_rows == sample_exams and rows == make_sample_rows()
-
-with result_space:
-    st.html(result_html(best_marks, line, is_sample))
-    show_problems({**exam_problems, **topic_problems})  # both lists in one box
-
-if len(best_topics) > 0:
-    cards = ""
-    skipped = ""
-    hours_per_exam = {}
-
-    for exam in sorted(hours_before, key=hours_before.get):
-        to_study = [topic for topic in best_topics if topic.exam == exam]
-        cards += exam_card(exam, exam_days[exam], to_study)
-        if len(to_study) > 0:
-            hours_per_exam[exam] = sum(topic.hours for topic in to_study)
-
-        to_skip = []
-        for topic in topics:
-            if topic.exam == exam and topic not in best_topics:
-                to_skip.append(topic.name)
-        if len(to_skip) > 0:
-            skipped += f"<p>{escape(exam)}: {escape(', '.join(to_skip))}</p>"
-
-    with plan_space:
-        st.html(time_bar(hours_per_exam, max(hours_before.values()), exam_names))
-        st.html(f'<div class="cards">{cards}</div>')
-        if skipped != "":
-            st.html(f'<div class="skip quiet"><h2>Skip for now</h2>{skipped}</div>')
+# 8. A message is shown once, then forgotten.
+set_message("", "")
