@@ -14,8 +14,10 @@ python -m venv .venv
 
 ## AI use
 
-Up to date as of milestone 4.
+Up to date as of the exam week update.
 
-- **Written by AI (Claude Code):** `best_plan` and the `Topic` dataclass in `engine.py`, the function outlines and docstrings, `sample_data.py`, `test_engine.py`, the web page in `app.py`, its theme in `.streamlit/config.toml`, and the "Run it" and "AI use" sections of this file.
+- **Written by AI (Claude Code):** in `engine.py`, the `Topic` dataclass, `best_plan`, `fits_every_exam`, `simple_week_plan`, `best_week_plan`, and the function outlines and docstrings. Also `sample_data.py`, `test_engine.py`, the web page in `app.py`, its theme in `.streamlit/config.toml`, and the "Run it" and "AI use" sections of this file.
 - **Written by Amit:** `gain` in `engine.py`.
 - **Written by Amit with AI help:** `gain_per_hour` and `simple_plan` in `engine.py`, and the expected answer in test 5.
+- **Exam week:** AI wrote the functions, their method and rules, the tests and the sample data.
+- **Decided by Amit:** adding exam week, chosen from a few options, and designing for students in any country.
