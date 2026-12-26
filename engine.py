@@ -1,7 +1,6 @@
 """The thinking part of MarksMax. Nothing in this file touches the screen."""
 
 from dataclasses import dataclass
-from itertools import combinations
 import math
 
 
