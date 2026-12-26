@@ -1,6 +1,8 @@
 """The thinking part of MarksMax. Nothing in this file touches the screen."""
 
 from dataclasses import dataclass
+from itertools import combinations
+import math
 
 
 @dataclass
@@ -20,6 +22,7 @@ def gain(topic):
     Formula: marks * chance * (1 - known)
     """
     return topic.marks * topic.chance * (1-topic.known)
+
 
 def gain_per_hour(topic):
     """Return the marks you can expect to gain per hour of studying this topic.
@@ -55,10 +58,33 @@ def simple_plan(topics, hours_left):
 def best_plan(topics, hours_left):
     """Return the plan with the highest total gain that fits in hours_left.
 
-    Work in half-hour units so that all hours are whole numbers.
-    Leave out any topic with zero gain.
+    best_gain[slot] is the most marks possible in that many half hours.
+    Each topic is added to every slot where it improves the plan.
 
     Returns the same three things as simple_plan:
         chosen, total_gain, hours_used
     """
-    raise NotImplementedError
+    slots = max(0, math.floor(hours_left * 2))
+    best_gain = [0] * (slots + 1)
+    best_used = [0] * (slots + 1)
+    best_topics = [[] for _ in range(slots + 1)]
+
+    for topic in topics:
+        if gain(topic) <= 0:
+            continue
+        need = math.ceil(topic.hours * 2)
+
+        for slot in range(slots, need - 1, -1):
+            new_gain = round(best_gain[slot - need] + gain(topic), 6)
+            new_used = best_used[slot - need] + need
+            more_marks = new_gain > best_gain[slot]
+            same_marks_less_time = new_gain == best_gain[slot] and new_used < best_used[slot]
+
+            if more_marks or same_marks_less_time:
+                best_gain[slot] = new_gain
+                best_used[slot] = new_used
+                best_topics[slot] = best_topics[slot - need] + [topic]
+
+    chosen = sorted(best_topics[slots], key=gain_per_hour, reverse=True)
+    hours_used = sum(topic.hours for topic in chosen)
+    return chosen, best_gain[slots], hours_used

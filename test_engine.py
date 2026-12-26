@@ -68,8 +68,8 @@ def test_5_worked_out_by_hand():
 
     # TODO Amit: work out the best plan for 10 hours on paper.
     # Then replace each None below with your answer.
-    expected_names = None  # a list of names in alphabetical order, like ["X", "Y"]
-    expected_gain = None   # a number
+    expected_names = ["B", "C"]  # a list of names in alphabetical order
+    expected_gain = 20           # a number
 
     assert expected_names is not None, "Amit: fill in expected_names"
     assert expected_gain is not None, "Amit: fill in expected_gain"
