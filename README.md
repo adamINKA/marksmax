@@ -29,11 +29,13 @@ python -m venv .venv
 
 ## AI use
 
-Up to date as of the start screen and forms.
+Up to date as of the clearer input boxes.
 
+- **Idea and thumbnail:** AI (Claude) suggested the project idea and made the thumbnail.
 - **Written by AI (Claude Code):** in `engine.py`, the `Topic` dataclass, `best_plan`, `fits_every_exam`, `simple_week_plan`, `best_week_plan`, and the function outlines and docstrings. Also `sample_data.py`, `test_engine.py`, the web page in `app.py`, its theme in `.streamlit/config.toml`, and every section of this file below the introduction.
 - **Written by Amit:** `gain` in `engine.py`.
 - **Written by Amit with AI help:** `gain_per_hour` and `simple_plan` in `engine.py`, and the expected answer in test 5.
 - **Exam week:** AI wrote the functions, their method and rules, the tests and the sample data.
 - **Changed after feedback from classmates:** the start screen and the forms, which replaced the editable tables. AI wrote the code for both.
-- **Decided by Amit:** adding exam week, chosen from a few options, and designing for students in any country.
+- **Decided by Amit:** the idea, the tagline and the thumbnail, each chosen from options. Also adding exam week, chosen from a few options, and designing for students in any country.
+- **Done by Amit:** collecting the classmates' feedback.

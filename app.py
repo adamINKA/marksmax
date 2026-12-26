@@ -70,8 +70,30 @@ h1 { font-size: clamp(1.4rem, 5.6vw, 2.2rem) !important; line-height: 1.15 !impo
 [data-testid="stCheckbox"] label > span + div { border-radius: 0.3rem; }
 [data-testid="stCheckbox"] svg { stroke: #000000 !important; }
 [data-testid="stRadioOption"][data-selected] > div > div:first-child > div { background: #000000; }
+
+/* Boxes to type in: light enough to see on the cards (#1C1C1E) and on black */
+[data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"] {
+    border-color: #6E6E73; background: #6E6E73; }
+[data-testid="stTextInput"] input::placeholder, [data-testid="stNumberInput"] input::placeholder {
+    color: #F5F5F7; opacity: 1; font-style: italic; }
+[data-testid="InputInstructions"], [data-testid="InputInstructions"] * { color: #F5F5F7 !important; }
+[data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stNumberInputContainer"]:focus-within,
+[data-testid="stRadioOption"][data-focus-visible], [data-testid="stCheckbox"] label[data-focus-visible] {
+    outline: 2px solid #F5F5F7; outline-offset: 3px; }
+[data-testid="stRadioOption"], [data-testid="stCheckbox"] label { border-radius: 0.5rem; }
+
 button[kind^="primary"] p { color: #000000; }
 button[kind^="secondary"] { border: 0; background: #2C2C2E; }
+</style>
+"""
+
+# Only for the start screen: on a laptop, move everything nearer the middle of the window.
+START_STYLE = """
+<style>
+@media (min-width: 700px) {
+    [data-testid="stMainBlockContainer"] { padding-top: max(6rem, calc(50vh - 8rem)); }
+}
 </style>
 """
 
@@ -593,6 +615,7 @@ st.title("Make every study hour count.", anchor=False, text_alignment="center")
 
 # 2. The start screen. st.stop() means nothing below it is drawn.
 if memory.screen == "start":
+    st.html(START_STYLE)
     st.html(
         '<p class="intro quiet">Add your exams and topics. '
         "MarksMax picks what to study first in the time you have.</p>"
