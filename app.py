@@ -7,29 +7,57 @@ import streamlit as st
 from engine import Topic, best_week_plan, gain, simple_week_plan
 from sample_data import WEEK_EXAM_DAYS, WEEK_HOURS_PER_DAY, WEEK_TOPICS
 
-# The look of the time bar. The colors of the rest of the page are in
-# .streamlit/config.toml. The last two rules make the page a little wider, so
-# the topic table fits, and remove the shadow from the toolbar above the tables.
+# Most of the look is in .streamlit/config.toml. This adds what that file can't do:
+# the big number, the time bar, the cards, and small changes to Streamlit's own parts.
 PAGE_STYLE = """
 <style>
-.timeline { container-type: inline-size; font-size: 13px; line-height: 1.4; }
-.row { display: flex; }
-.row > div { box-sizing: border-box; }
-.group { padding: 0 4px 4px 0; font-weight: 600; }
-.part { display: flex; align-items: center; justify-content: center; min-height: 52px;
-        padding: 0 3px; border-right: 2px solid #F7F9FD; color: #FFFFFF;
-        font-weight: 500; text-align: center; overflow-wrap: anywhere; }
-.dark { background: #17256B; }
-.light { background: #3F53A8; }
-.unused { background: #D9DEE8; color: #17256B; }
-.exam { min-height: 24px; padding: 4px 6px 0 0; border-right: 2px solid #17256B;
-        text-align: right; }
-.below { margin-top: 8px; }
-.name, .number { display: none; }
-[data-testid="stMainBlockContainer"] { max-width: 880px; }
+h1, h2, h3 { letter-spacing: -0.02em; }
+h1 { font-size: clamp(1.5rem, 8.2vw, 3.25rem) !important; line-height: 1.1 !important;
+     text-wrap: balance; }
+
+.brand { margin: 0; font-weight: 600; }
+.quiet, [data-testid="stCaptionContainer"] { color: #6E6E73 !important; opacity: 1 !important; }
+
+.result { margin: 1.5rem 0 1rem; }
+.result p { margin: 0; }
+.result .big { color: #D92D27; font-size: clamp(5.5rem, 20vw, 9rem); font-weight: 600;
+               letter-spacing: -0.04em; line-height: 1.05; margin-left: -0.04em !important; }
+.result .what { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+
+.time { margin-top: 0.5rem; }
+.names { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.75rem; }
+.dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.5rem;
+       border-radius: 50%; }
+.bar { display: flex; height: 0.8rem; overflow: hidden; border-radius: 0.4rem; }
+.bar div { box-sizing: border-box; border-right: 2px solid #FFFFFF; }
+.bar div:last-child { border-right: 0; }
+
+.cards { display: grid; gap: 1rem; margin: 2rem 0; }
+.card { display: grid; grid-template-columns: 1fr 2fr; gap: 1.25rem; padding: 1.75rem 2rem;
+        border-radius: 18px; background: #F5F5F7; }
+.card p, .card h2, .skip p, .skip h2 { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.card h2, .skip h2 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
+.topic { display: grid; grid-template-columns: 1fr 4.75rem 5.75rem; gap: 0.5rem;
+         padding: 0.15rem 0; }
+.topic p + p { text-align: right; }
+.skip { display: grid; gap: 0.35rem; margin-bottom: 2rem; }
+@media (max-width: 640px) { .card { grid-template-columns: 1fr; padding: 1.5rem; } }
+
+[data-testid="stMainBlockContainer"] { max-width: 900px; }
+[data-testid="stNumberInput"] { margin-bottom: 1.5rem; }
+[data-testid="stExpander"] details { border: 0; background: #F5F5F7; }
+[data-testid="stExpander"] details > * { border: 0; background: transparent; }
+[data-testid="stExpander"] summary p { font-weight: 600; }
+[data-testid="stExpander"] [data-testid="stAlertContainer"] { background: #FFFFFF; }
 [data-testid="stElementToolbar"] * { box-shadow: none !important; }
+button[kind="primary"] { background: #D92D27 !important; border: 0 !important; }
+button[kind="primary"]:hover { background: #B5211C !important; }
 </style>
 """
+
+# One soft color per exam, in an order that color-blind students can tell apart.
+EXAM_COLORS = ["#6F9FE0", "#E8A05C", "#5FB894", "#A98BDD", "#D6B240", "#E08FB0"]
+FREE_COLOR = "#D2D2D7"
 
 
 def amount(number, word):
@@ -85,11 +113,11 @@ def find_exam_problem(name, days, exam_names):
     if name.lower() in [other.lower() for other in exam_names]:
         return "this exam is in the table twice. Give each exam its own name."
     if days is None:
-        return "Study days is empty. Its topics are left out for now."
+        return "Days left is empty."
     if days <= 0:
-        return "Study days must be above 0. Its topics are left out for now."
+        return "Days left must be above 0."
     if days > 100:
-        return "Study days must be 100 or less. Its topics are left out for now."
+        return "Days left must be 100 or less."
     return ""
 
 
@@ -125,388 +153,316 @@ def show_problems(problems):
     """Show one message box that lists every problem and the rows that have it."""
     if len(problems) == 0:
         return
-    message = "These rows are left out until you fix them:\n"
+    message = "**Left out until fixed**\n"
     for problem in problems:
         message += f"- {', '.join(problems[problem])}: {problem}\n"
     st.warning(message)
 
 
-def skip_reason(topic, hours_before):
-    """Return a short reason why this topic is not in the plan."""
-    if topic.known == 1:
-        return "you already know it."
-    if topic.marks == 0:
-        return "it carries no marks."
-    if topic.chance == 0:
-        return "it has not come up in past final exams."
-    if topic.hours > hours_before[topic.exam]:
-        return (
-            f"it needs {amount(topic.hours, 'hour')} and you have "
-            f"{hours_before[topic.exam]:g} before the exam."
-        )
+def result_html(marks, line, is_sample):
+    """Return the HTML for the big number, with one line of text below it.
+
+    If is_sample is True, a second line says that this is only the sample.
+    """
+    word = "marks"
+    if marks == 1:
+        word = "mark"
+    note = ""
+    if is_sample:
+        note = '<p class="quiet">Sample week. Add your own exams below.</p>'
     return (
-        f"+{amount(round(gain(topic), 1), 'mark')} for {amount(topic.hours, 'hour')}, "
-        "but swapping it in would not raise your total."
+        f'<div class="result"><p class="big">{marks:g}</p>'
+        f'<p class="what">{word} you can gain</p><p class="quiet">{line}</p>{note}</div>'
     )
 
 
-def width_needed(text):
-    """Return about how many pixels wide a box must be to show this text.
+def time_bar(hours_per_exam, total_hours, exam_names):
+    """Return the HTML for the time bar, with the exam names above it.
 
-    The text may wrap onto two lines, so try every place to split it and keep
-    the split with the shortest long line. A letter needs about 8 pixels.
+    hours_per_exam maps each exam to its study hours, earliest exam first.
+    An exam's color comes from its place in exam_names, so it stays the same
+    when the plan changes.
     """
-    words = text.split()
-    letters = len(text)
-    for split in range(1, len(words)):
-        first_line = " ".join(words[:split])
-        second_line = " ".join(words[split:])
-        letters = min(letters, max(len(first_line), len(second_line)))
-    return letters * 8 + 8
-
-
-def label(css_id, text, share, short=""):
-    """Return the HTML and CSS for a label that only shows where it fits.
-
-    share is the part of the bar this label's box takes up, from 0 to 1.
-    Each @container rule means "use this style if the bar is at least this wide".
-    On a narrower bar, the short label shows instead, and so does any line below
-    the bar that has the class "below-" plus this css_id.
-    """
-    html = f'<span class="name name-{css_id}">{escape(text)}</span>'
-    css = (
-        f"@container (min-width: {width_needed(text) / share:.0f}px) "
-        f"{{ .timeline .name-{css_id} {{ display: inline; }} "
-        f".timeline .number-{css_id}, .timeline .below-{css_id} {{ display: none !important; }} }}\n"
-    )
-    if short != "":
-        html += f'<span class="number number-{css_id}">{short}</span>'
-        css += (
-            f"@container (min-width: {(len(short) * 8 + 8) / share:.0f}px) "
-            f"{{ .timeline .number-{css_id} {{ display: inline; }} }}\n"
-        )
-    return html, css
-
-
-def time_bar(topics, hours_before):
-    """Return the HTML for the time bar: groups on top, topics, then the exams.
-
-    The topics must be in study order, earliest exam first.
-    """
-    total_hours = max(hours_before.values())
-    groups = ""
+    names = ""
     parts = ""
-    exams = ""
-    below = ""
-    css = ""
-    number = 1
-    group_number = 0
+    description = ""
     hours_used = 0
 
-    for exam in sorted(hours_before, key=hours_before.get):
-        exam_topics = [topic for topic in topics if topic.exam == exam]
-        if len(exam_topics) == 0:
-            continue
-        group_number = group_number + 1
-        group_hours = 0
+    for exam in hours_per_exam:
+        hours = hours_per_exam[exam]
+        color = EXAM_COLORS[exam_names.index(exam) % len(EXAM_COLORS)]
+        names += f'<span><span class="dot" style="background: {color}"></span>{escape(exam)}</span>'
+        parts += f'<div style="width: {hours / total_hours * 100}%; background: {color}"></div>'
+        description += f"{escape(exam)} {amount(hours, 'hour')}, "
+        hours_used = hours_used + hours
 
-        # Neighbouring groups get different blues.
-        color = "dark"
-        if group_number % 2 == 0:
-            color = "light"
-
-        for topic in exam_topics:
-            share = topic.hours / total_hours
-            text = f"{topic.name}, {amount(topic.hours, 'hour')}"
-            html, rules = label(f"topic{number}", topic.name, share, short=str(number))
-            parts += (
-                f'<div class="part {color}" style="width: {share * 100}%" '
-                f'title="{escape(text)}">{html}</div>'
-            )
-            below += f'<div class="below-topic{number}">{number}. {escape(text)}</div>'
-            css += rules
-            group_hours = group_hours + topic.hours
-            number = number + 1
-
-        share = group_hours / total_hours
-        html, rules = label(f"group{group_number}", exam, share)
-        groups += f'<div class="group" style="width: {share * 100}%">{html}</div>'
-        css += rules
-        hours_used = hours_used + group_hours
-
-    unused = round(total_hours - hours_used, 2)
-    if unused > 0:
-        share = unused / total_hours
-        text = f"Unused: {amount(unused, 'hour')}"
-        html, rules = label("unused", text, share)
-        parts += (
-            f'<div class="part unused" style="width: {share * 100}%" title="{text}">{html}</div>'
+    free = round(total_hours - hours_used, 2)
+    text = f"{amount(free, 'hour')} free"
+    if free > 0:
+        names += (
+            f'<span class="quiet"><span class="dot" style="background: {FREE_COLOR}"></span>'
+            f"{text}</span>"
         )
-        below += f'<div class="below-unused">{text}</div>'
-        css += rules
+        parts += f'<div style="width: {free / total_hours * 100}%; background: {FREE_COLOR}"></div>'
 
-    # The exam marks. Each box starts at the last exam and ends at the next one.
-    last_hours = 0
-    exam_number = 0
-    for hours in sorted(set(hours_before.values())):
-        names = [exam for exam in hours_before if hours_before[exam] == hours]
-        text = " and ".join(names) + " exam"
-        share = (hours - last_hours) / total_hours
-        exam_number = exam_number + 1
-        html, rules = label(f"exam{exam_number}", text, share)
-        exams += f'<div class="exam" style="width: {share * 100}%">{html}</div>'
-        below += (
-            f'<div class="below-exam{exam_number}">'
-            f"{escape(text)}: after {amount(hours, 'study hour')}</div>"
-        )
-        css += rules
-        last_hours = hours
-
-    # With one exam, a group name above the bar would only repeat the exam mark.
-    if len(hours_before) == 1:
-        groups = ""
-
+    # Screen readers can't see the bar, so aria-label describes it in words.
     return (
-        f"<style>{css}</style>"
-        f'<div class="timeline"><div class="row">{groups}</div><div class="row">{parts}</div>'
-        f'<div class="row">{exams}</div><div class="below">{below}</div></div>'
+        f'<div class="time"><div class="names">{names}</div>'
+        f'<div class="bar" role="img" aria-label="Study time: {description}{text}">{parts}</div></div>'
     )
 
 
-# 1. Title
-if "topics_table" not in st.session_state:
+def exam_card(exam, days, topics):
+    """Return the HTML for one exam's card."""
+    lines = ""
+    for topic in topics:
+        lines += (
+            f'<div class="topic"><p>{escape(topic.name)}</p>'
+            f"<p>{amount(topic.hours, 'hour')}</p>"
+            f"<p>{amount(round(gain(topic), 1), 'mark')}</p></div>"
+        )
+    if lines == "":
+        lines = '<p class="quiet">Nothing to study.</p>'
+    return (
+        f'<div class="card"><div><h2>{escape(exam)}</h2>'
+        f'<p class="quiet">{amount(days, "day")} left</p></div><div>{lines}</div></div>'
+    )
+
+
+# 1. Name and headline
+memory = st.session_state
+if "topics_table" not in memory:
     load_sample()
 
 st.html(PAGE_STYLE)
-st.title("MarksMax", anchor=False)
-st.write("Study what gains marks. Skip what doesn't fit.")
+st.html('<p class="brand">MarksMax</p>')
+st.title("Know what to study. And what to skip.", anchor=False)
 
-# 2. Study hours per day, and the exams
+# 2. The page shows the answer first, but the answer needs the tables further down.
+# So save two empty spaces here, and fill them in at the end.
+result_space = st.container()
 hours_per_day = st.number_input(
-    "Study hours per day", min_value=0.0, max_value=24.0, step=0.5, format="%g", key="hours_per_day"
+    "Study hours per day",
+    min_value=0.0,
+    max_value=24.0,
+    step=0.5,
+    format="%g",
+    key="hours_per_day",
+    width=220,
 )
+plan_space = st.container()
 
-st.subheader("Your final exams", anchor=False)
-sample_exams = []
-for exam in WEEK_EXAM_DAYS:
-    sample_exams.append({"Exam": exam, "Study days": WEEK_EXAM_DAYS[exam]})
-exam_rows = st.data_editor(
-    sample_exams,
-    key=f"exams_{st.session_state.exams_table}",
-    num_rows="dynamic",
-    hide_index=True,
-    column_config={
-        "Exam": st.column_config.TextColumn(width=180),
-        "Study days": st.column_config.NumberColumn(width=110),
-    },
-)
-st.markdown(
-    ":small[**Study days**: all the days you can study from today until that exam. "
-    "If the first exam has 2 and the next has 4, those 4 include the first 2.]"
-)
+# 3. The tables, in a section that is closed at first.
+# If the last run asked for it, open the section before drawing it.
+if memory.get("open_editor", False):
+    memory.editor = True
+    memory.open_editor = False
 
-# Check each exam. hours_before is what the engine needs: exam name -> study hours.
-exam_names = []
-hours_before = {}
-exam_days = {}
-exam_problems = {}
-row_number = 0
-
-for row in exam_rows:
-    row_number = row_number + 1
-    if is_blank(row, ["Exam", "Study days"]):
-        continue
-
-    exam = (row["Exam"] or "").strip()
-    days = row["Study days"]
-    problem = find_exam_problem(exam, days, exam_names)
-    if problem != "":
-        row_label = f"Row {row_number} ({exam})"
-        if exam == "":
-            row_label = f"Row {row_number}"
-        exam_problems.setdefault(problem, []).append(row_label)
-    else:
-        hours_before[exam] = round(days * hours_per_day, 2)
-        exam_days[exam] = days
-    if exam != "" and exam not in exam_names:
-        exam_names.append(exam)
-
-show_problems(exam_problems)
-
-# 3. Save a space here for the results. It is filled in at step 6.
-results = st.container()
-
-# 4. Topic table
-st.subheader("Your topics", anchor=False)
-st.button("**Load sample**", type="primary", on_click=load_sample)
-
-st.markdown(
-    "**Chance**: how often the topic came up in past final exams, from 0 to 100.  \n"
-    "**Known**: how much of the topic you already know, from 0 to 100."
-)
-
-# When the exams change, the choices in the Exam column change too. Streamlit then
-# draws a fresh table, so start it from the latest rows to keep what was typed.
-memory = st.session_state
-if exam_names != memory.exam_names:
-    memory.exam_names = exam_names
-    memory.topic_rows = memory.latest_rows
-    memory.topics_table = memory.topics_table + 1
-
-# With only one exam, new rows get it automatically.
-usual_exam = None
-if len(exam_names) == 1:
-    usual_exam = exam_names[0]
-
-rows = st.data_editor(
-    memory.topic_rows,
-    key=f"topics_{memory.topics_table}",
-    num_rows="dynamic",
-    hide_index=True,
-    column_config={
-        "Done": st.column_config.CheckboxColumn(default=False, width=80),
-        "Topic": st.column_config.TextColumn(width=140),
-        "Exam": st.column_config.SelectboxColumn(
-            options=exam_names, default=usual_exam, width=155
-        ),
-        "Marks": st.column_config.NumberColumn(width=80),
-        "Chance (%)": st.column_config.NumberColumn(width=120),
-        "Hours": st.column_config.NumberColumn(width=80),
-        "Known (%)": st.column_config.NumberColumn(width=112),
-    },
-)
-memory.latest_rows = rows
-
-st.markdown(
-    ":small[On a phone, swipe the table sideways to see every column. To add a topic, use the "
-    "empty row at the bottom. To delete one, select its row and press the bin icon. When you "
-    "finish a topic, tick Done. As days pass, lower the study days. Load sample replaces "
-    "everything in both tables. The sample numbers are made up.]"
-)
-
-# 5. Check each row and turn the good ones into topics for the engine
-topics = []
-names_so_far = []
-done_count = 0
-topic_problems = {}
-row_number = 0
-
-for row in rows:
-    row_number = row_number + 1
-
-    if row["Done"]:
-        done_count = done_count + 1
-        continue
-    if is_blank(row, ["Topic", "Marks", "Chance (%)", "Hours", "Known (%)"]):
-        continue
-
-    name = (row["Topic"] or "").strip()
-    exam = row["Exam"] or ""
-    if exam in exam_names and exam not in hours_before:
-        continue  # The message under the exams table already covers this topic.
-
-    problem = find_topic_problem(row, name, exam, exam_names, names_so_far)
-    if problem != "":
-        row_label = f"Row {row_number} ({name})"
-        if name == "":
-            row_label = f"Row {row_number}"
-        topic_problems.setdefault(problem, []).append(row_label)
-        continue
-
-    names_so_far.append((exam, name.lower()))
-    topic = Topic(
-        name=name,
-        marks=row["Marks"],
-        chance=row["Chance (%)"] / 100,
-        hours=row["Hours"],
-        known=row["Known (%)"] / 100,
-        exam=exam,
+editor = st.expander("Edit exams and topics", key="editor", on_change="rerun")
+with editor:
+    st.subheader("Final exams", anchor=False)
+    sample_exams = []
+    for exam in WEEK_EXAM_DAYS:
+        sample_exams.append({"Exam": exam, "Days left": WEEK_EXAM_DAYS[exam]})
+    exam_rows = st.data_editor(
+        sample_exams,
+        key=f"exams_{memory.exams_table}",
+        num_rows="dynamic",
+        hide_index=True,
+        width=420,
+        column_config={
+            "Exam": st.column_config.TextColumn(width=145),
+            "Days left": st.column_config.NumberColumn(width=110),
+        },
     )
-    topics.append(topic)
 
-show_problems(topic_problems)
+    # Check each exam. hours_before is what the engine needs: exam name -> study hours.
+    exam_names = []
+    hours_before = {}
+    exam_days = {}
+    exam_problems = {}
+    row_number = 0
 
-# 6. Ask the engine for both plans, then fill the space saved at step 3
+    for row in exam_rows:
+        row_number = row_number + 1
+        if is_blank(row, ["Exam", "Days left"]):
+            continue
+
+        exam = (row["Exam"] or "").strip()
+        days = row["Days left"]
+        problem = find_exam_problem(exam, days, exam_names)
+        if problem != "":
+            row_label = f"Row {row_number} ({exam})"
+            if exam == "":
+                row_label = f"Row {row_number}"
+            exam_problems.setdefault(problem, []).append(row_label)
+        else:
+            hours_before[exam] = round(days * hours_per_day, 2)
+            exam_days[exam] = days
+        if exam != "" and exam not in exam_names:
+            exam_names.append(exam)
+
+    show_problems(exam_problems)
+
+    st.subheader("Topics", anchor=False)
+    st.caption(
+        "Chance is how often a topic comes up in past final exams. "
+        "Known is how much of it you already know."
+    )
+
+    # When the exams change, the choices in the Exam column change too. Streamlit then
+    # draws a fresh table, so start it from the latest rows to keep what was typed.
+    if exam_names != memory.exam_names:
+        memory.exam_names = exam_names
+        memory.topic_rows = memory.latest_rows
+        memory.topics_table = memory.topics_table + 1
+
+    # With only one exam, new rows get it automatically.
+    usual_exam = None
+    if len(exam_names) == 1:
+        usual_exam = exam_names[0]
+
+    rows = st.data_editor(
+        memory.topic_rows,
+        key=f"topics_{memory.topics_table}",
+        num_rows="dynamic",
+        hide_index=True,
+        column_config={
+            "Done": st.column_config.CheckboxColumn(default=False, width=80),
+            "Topic": st.column_config.TextColumn(width=140),
+            "Exam": st.column_config.SelectboxColumn(
+                options=exam_names, default=usual_exam, width=145
+            ),
+            "Marks": st.column_config.NumberColumn(width=80),
+            "Chance (%)": st.column_config.NumberColumn(width=120),
+            "Hours": st.column_config.NumberColumn(width=80),
+            "Known (%)": st.column_config.NumberColumn(width=120),
+        },
+    )
+    memory.latest_rows = rows
+    st.caption("Type in the last row to add. Select a row to delete it.")
+
+    # Check each row and turn the good ones into topics for the engine
+    topics = []
+    names_so_far = []
+    done_count = 0
+    topic_problems = {}
+    row_number = 0
+
+    for row in rows:
+        row_number = row_number + 1
+
+        if row["Done"]:
+            done_count = done_count + 1
+            continue
+        if is_blank(row, ["Topic", "Marks", "Chance (%)", "Hours", "Known (%)"]):
+            continue
+
+        name = (row["Topic"] or "").strip()
+        exam = row["Exam"] or ""
+        if exam in exam_names and exam not in hours_before:
+            continue  # The message about its exam already covers this topic.
+
+        problem = find_topic_problem(row, name, exam, exam_names, names_so_far)
+        if problem != "":
+            row_label = f"Row {row_number} ({name})"
+            if name == "":
+                row_label = f"Row {row_number}"
+            topic_problems.setdefault(problem, []).append(row_label)
+            continue
+
+        names_so_far.append((exam, name.lower()))
+        topic = Topic(
+            name=name,
+            marks=row["Marks"],
+            chance=row["Chance (%)"] / 100,
+            hours=row["Hours"],
+            known=row["Known (%)"] / 100,
+            exam=exam,
+        )
+        topics.append(topic)
+
+    # With no exams at all, every topic has the same problem. One line says it better.
+    if len(exam_names) == 0:
+        topic_problems = {}
+    show_problems(topic_problems)
+
+    st.button("Load sample", type="primary", on_click=load_sample)
+    st.caption("Replaces both tables with made-up numbers.")
+
+# 4. How it works
+with st.expander("How it works"):
+    st.write(
+        "A topic's marks (points) here are its usual marks, times its chance of coming up, "
+        "times the part you don't know yet. "
+        "MarksMax finds the topics that add up to the most marks and can still be finished "
+        "before each final exam. "
+        "The simple plan just takes topics by marks per hour, highest first, if they still fit."
+    )
+
+# 5. If a problem has just appeared, or a table is empty, open the tables.
+# This happens once per problem, so people can still close the section themselves.
+has_problem = len(exam_problems) + len(topic_problems) > 0
+is_empty = len(exam_names) == 0 or len(topics) + done_count == 0
+needs_editing = has_problem or is_empty
+if needs_editing and not memory.get("needed_editing", False) and not editor.open:
+    memory.needed_editing = True
+    memory.open_editor = True
+    st.rerun()
+memory.needed_editing = needs_editing
+
+# 6. Ask the engine for both plans, then fill the two spaces
 best_topics, best_gain, best_hours = best_week_plan(topics, hours_before)
 simple_topics, simple_gain, simple_hours = simple_week_plan(topics, hours_before)
 
-total_hours = 0
-if len(hours_before) > 0:
-    total_hours = max(hours_before.values())
-
-# Round first, so the message always agrees with the numbers shown.
+# Round first, so the line always agrees with the number shown.
 best_marks = round(best_gain, 1)
-simple_marks = round(simple_gain, 1)
-extra = round(best_marks - simple_marks, 1)
+extra = round(best_marks - round(simple_gain, 1), 1)
 
-with results:
-    # The result line. :primary[...] shows the number in the theme's red.
-    st.header(
-        f"Gain :primary[{best_marks:g}] marks (points) in {amount(total_hours, 'hour')}",
-        anchor=False,
-    )
+if len(best_topics) > 0 and extra > 0:
+    line = f"{extra:g} more than the simple plan."
+elif len(best_topics) > 0:
+    line = "Same as the simple plan."
+elif len(exam_names) == 0:
+    line = "Add an exam to get a plan."
+elif hours_per_day == 0:
+    line = "Add study hours to get a plan."
+elif len(topics) > 0:
+    line = "No topic fits in the time you have."
+elif has_problem:
+    line = "Fix the rows below to get a plan."
+elif done_count > 0:
+    line = "Every topic is done."
+else:
+    line = "Add a topic to get a plan."
 
-    if len(best_topics) > 0:
-        if extra > 0:
-            comparison = (
-                f"That is **{amount(extra, 'mark')} more** than the simple plan, "
-                f"which gains {simple_marks:g}."
-            )
-        else:
-            comparison = "The simple plan does just as well here."
-        st.markdown(
-            f":small[{comparison} The simple plan goes through topics by marks per hour, "
-            "highest first, and takes each one that can still be finished in time.]"
-        )
-    elif len(exam_names) == 0:
-        st.info("Add an exam to the table above to get a plan.")
-    elif hours_per_day == 0:
-        st.info("You have 0 study hours per day. Raise the number above to get a plan.")
-    elif len(topics) > 0:
-        st.info("Nothing to study in the hours you have left. The reasons are below.")
-    elif len(exam_problems) + len(topic_problems) > 0:
-        st.info("Fix the problems in the yellow boxes to get a plan.")
-    elif done_count > 0:
-        st.success("Every topic is done.")
-    else:
-        st.info("Add a topic to the table below, or press Load sample.")
+# True only while both tables are exactly the sample. Study hours don't count.
+is_sample = exam_rows == sample_exams and rows == make_sample_rows()
 
-    if len(topic_problems) > 0:
-        st.warning("Some topics are left out because of a problem. See below the topic table.")
+with result_space:
+    st.html(result_html(best_marks, line, is_sample))
+    show_problems({**exam_problems, **topic_problems})  # both lists in one box
 
-    if len(best_topics) > 0:
-        st.html(time_bar(best_topics, hours_before))
+if len(best_topics) > 0:
+    cards = ""
+    skipped = ""
+    hours_per_exam = {}
 
-    # Two lists side by side. Streamlit stacks the columns on a phone.
-    if len(topics) > 0:
-        study_column, skip_column = st.columns(2)
-        exams_in_order = sorted(hours_before, key=hours_before.get)
+    for exam in sorted(hours_before, key=hours_before.get):
+        to_study = [topic for topic in best_topics if topic.exam == exam]
+        cards += exam_card(exam, exam_days[exam], to_study)
+        if len(to_study) > 0:
+            hours_per_exam[exam] = sum(topic.hours for topic in to_study)
 
-        with study_column:
-            st.subheader("Study these", anchor=False)
-            number = 1
-            for exam in exams_in_order:
-                days = amount(exam_days[exam], "study day")
-                study_list = f"**{exam}**, exam after {days}\n\n"
-                first_number = number
-                for topic in best_topics:
-                    if topic.exam == exam:
-                        marks = amount(round(gain(topic), 1), "mark")
-                        hours = amount(topic.hours, "hour")
-                        study_list += f"{number}. {topic.name}: {hours}, +{marks}\n"
-                        number = number + 1
-                if number == first_number:
-                    study_list += "Nothing to study for this one."
-                st.markdown(study_list)
+        to_skip = []
+        for topic in topics:
+            if topic.exam == exam and topic not in best_topics:
+                to_skip.append(topic.name)
+        if len(to_skip) > 0:
+            skipped += f"<p>{escape(exam)}: {escape(', '.join(to_skip))}</p>"
 
-        with skip_column:
-            st.subheader("Skip these", anchor=False)
-            skip_list = ""
-            for exam in exams_in_order:
-                for topic in topics:
-                    if topic.exam == exam and topic not in best_topics:
-                        reason = skip_reason(topic, hours_before)
-                        skip_list += f"- **{topic.name}** ({exam}): {reason}\n"
-            if skip_list == "":
-                skip_list = "Nothing. Every topic is in your plan."
-            st.markdown(skip_list)
+    with plan_space:
+        st.html(time_bar(hours_per_exam, max(hours_before.values()), exam_names))
+        st.html(f'<div class="cards">{cards}</div>')
+        if skipped != "":
+            st.html(f'<div class="skip quiet"><h2>Skip for now</h2>{skipped}</div>')

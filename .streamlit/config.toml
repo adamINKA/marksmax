@@ -2,29 +2,33 @@
 
 [theme]
 base = "light"
-backgroundColor = "#F7F9FD"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#17256B"
-primaryColor = "#E0332E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F5F7"
+textColor = "#1D1D1F"
 
-# Poppins is loaded from Google Fonts. If that fails, a plain font is used.
-font = "Poppins:https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap, sans-serif"
+# Streamlit also uses this color for selected cells and the box being typed in,
+# so it is dark here. The red accent is set in app.py, only for the main number
+# and the main button.
+primaryColor = "#1D1D1F"
 
-# Sizes and weights for the title, the result line and the section headings
-headingFontSizes = ["1.75rem", "2rem", "1.25rem"]
-headingFontWeights = [700, 600, 600]
+# Inter is loaded from Google Fonts. If that fails, a plain font is used.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap, sans-serif"
+baseFontSize = 17
+headingFontSizes = ["3.25rem", "1.5rem", "1.125rem"]
+headingFontWeights = 600
 
-# Less empty space above and below the page
+# Rounded shapes and generous space
+baseRadius = "18px"
+buttonRadius = "full"
 paddingTop = "1.5rem"
-paddingBottom = "3rem"
+paddingBottom = "5rem"
 
-# Thin outlines instead of shadows
-borderColor = "#C5CCDD"
-showWidgetBorder = true
-dataframeHeaderBackgroundColor = "#EAEEF7"
-dataframeHeaderTextColor = "#17256B"
+# Thin lines inside the tables only
+borderColor = "#E8E8ED"
+showWidgetBorder = false
+dataframeHeaderBackgroundColor = "#FFFFFF"
+dataframeHeaderTextColor = "#1D1D1F"
 
-# Navy text inside the yellow, blue and green message boxes
-yellowTextColor = "#17256B"
-blueTextColor = "#17256B"
-greenTextColor = "#17256B"
+# Message boxes look like the cards
+yellowBackgroundColor = "#F5F5F7"
+yellowTextColor = "#1D1D1F"

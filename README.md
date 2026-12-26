@@ -14,7 +14,7 @@ python -m venv .venv
 
 ## AI use
 
-Up to date as of the exam week update.
+Up to date as of the minimal redesign.
 
 - **Written by AI (Claude Code):** in `engine.py`, the `Topic` dataclass, `best_plan`, `fits_every_exam`, `simple_week_plan`, `best_week_plan`, and the function outlines and docstrings. Also `sample_data.py`, `test_engine.py`, the web page in `app.py`, its theme in `.streamlit/config.toml`, and the "Run it" and "AI use" sections of this file.
 - **Written by Amit:** `gain` in `engine.py`.
