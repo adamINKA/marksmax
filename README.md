@@ -14,7 +14,8 @@ python -m venv .venv
 
 ## AI use
 
-Up to date as of milestone 1.
+Up to date as of milestone 3.
 
-- **Written by AI (Claude Code):** the `Topic` dataclass, the empty function outlines in `engine.py`, `sample_data.py`, `test_engine.py`, the starter `app.py`, and the "Run it" and "AI use" sections of this file.
-- **To be written by Amit (not done yet):** `gain`, `simple_plan` and `best_plan` in `engine.py`, and the expected answer in test 5.
+- **Written by AI (Claude Code):** `best_plan` and the `Topic` dataclass in `engine.py`, the function outlines and docstrings, `sample_data.py`, `test_engine.py`, the web page in `app.py`, and the "Run it" and "AI use" sections of this file.
+- **Written by Amit:** `gain` in `engine.py`.
+- **Written by Amit with AI help:** `gain_per_hour` and `simple_plan` in `engine.py`, and the expected answer in test 5.
