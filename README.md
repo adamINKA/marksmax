@@ -1,13 +1,40 @@
-# marksmax
-Too much syllabus, too few hours left? MarksMax tells you which topics to study first, so you gain the most marks before your exam.
+# MarksMax
+
+**Make every study hour count.**
+
+Too much syllabus, too few hours left? MarksMax shows what to study first across all your exams, so you gain the most marks in the time you have.
 
 **Try it:** https://marksmax.streamlit.app
 
-## Screenshot
+Built for Cosmo Hacks 2026, College+ division.
 
-<!-- Save a picture as screenshot.png in this folder, then replace the next line with:
-![The MarksMax example week](screenshot.png) -->
-*Screenshot coming soon.*
+![The MarksMax start screen](start-screen.png)
+
+![The plan for an example week with three exams](screenshot.png)
+
+## How it works
+
+1. Add your exams and how many days are left before each one.
+2. Add topics: the marks, the hours to study it, how often it comes up and how much you already know.
+3. MarksMax works out the marks you can expect to gain from each topic:
+
+   `gain = marks × chance × (1 − known)`
+
+4. It then finds the set of topics with the highest total gain, where every topic is finished before its exam.
+
+### Why not just take the best marks per hour first?
+
+Because that can waste time. Say you have 10 hours left:
+
+| Topic | Hours | Marks |
+|---|---|---|
+| A | 6 | 13 |
+| B | 5 | 10 |
+| C | 5 | 10 |
+
+A gives the most marks per hour, but it leaves 4 hours that nothing fits into, so you gain 13. B and C together fill all 10 hours and gain 20.
+
+MarksMax solves this with dynamic programming (the 0/1 knapsack problem), going through the exams from earliest to latest. The tests compare its answers with a check of every possible combination.
 
 ## Known limits
 
@@ -15,6 +42,15 @@ Too much syllabus, too few hours left? MarksMax tells you which topics to study 
 - MarksMax assumes that the gains from different topics simply add up.
 - It ignores choice questions, where you pick which ones to answer.
 - Your exams and topics are lost when you refresh the page.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `engine.py` | Works out the plan |
+| `app.py` | The web page, made with Streamlit |
+| `test_engine.py` | 10 tests for the engine |
+| `sample_data.py` | The example week |
 
 ## Run it
 
@@ -29,13 +65,9 @@ python -m venv .venv
 
 ## AI use
 
-Up to date as of the clearer input boxes.
+I used AI (Claude and Claude Code) for a large part of this project.
 
-- **Idea and thumbnail:** AI (Claude) suggested the project idea and made the thumbnail.
-- **Written by AI (Claude Code):** in `engine.py`, the `Topic` dataclass, `best_plan`, `fits_every_exam`, `simple_week_plan`, `best_week_plan`, and the function outlines and docstrings. Also `sample_data.py`, `test_engine.py`, the web page in `app.py`, its theme in `.streamlit/config.toml`, and every section of this file below the introduction.
-- **Written by Amit:** `gain` in `engine.py`.
-- **Written by Amit with AI help:** `gain_per_hour` and `simple_plan` in `engine.py`, and the expected answer in test 5.
-- **Exam week:** AI wrote the functions, their method and rules, the tests and the sample data.
-- **Changed after feedback from classmates:** the start screen and the forms, which replaced the editable tables. AI wrote the code for both.
-- **Decided by Amit:** the idea, the tagline and the thumbnail, each chosen from options. Also adding exam week, chosen from a few options, and designing for students in any country.
-- **Done by Amit:** collecting the classmates' feedback.
+- **Done by Amit:** wrote `gain`, collected feedback from classmates, and chose the idea, exam week, the tagline and the thumbnail from options. Also decided to design for students in any country.
+- **Written by Amit with AI help:** `gain_per_hour`, `simple_plan`, and the expected answer in test 5.
+- **Done by AI:** suggested the idea, wrote `best_plan`, the exam week functions, the tests, the sample data and the web page, and made the thumbnail and this README.
+- **Changed after classmates tried it:** the start screen and the forms, which replaced tables that were hard to edit.
